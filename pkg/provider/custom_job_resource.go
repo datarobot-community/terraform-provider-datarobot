@@ -104,6 +104,7 @@ func (r *CustomJobResource) Schema(ctx context.Context, req resource.SchemaReque
 						"value": schema.StringAttribute{
 							Required:            true,
 							MarkdownDescription: "The value of the runtime parameter (type conversion is handled internally).",
+							Validators:          RuntimeParameterValueValidators(),
 						},
 					},
 				},
