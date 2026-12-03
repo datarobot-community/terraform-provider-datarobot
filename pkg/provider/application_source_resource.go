@@ -135,6 +135,7 @@ func (r *ApplicationSourceResource) Schema(ctx context.Context, req resource.Sch
 						"value": schema.StringAttribute{
 							Required:            true,
 							MarkdownDescription: "The value of the runtime parameter (type conversion is handled internally).",
+							Validators:          RuntimeParameterValueValidators(),
 						},
 					},
 				},
