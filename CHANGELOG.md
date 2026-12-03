@@ -1,3 +1,9 @@
+## Unreleased
+
+### Added
+
+- A runtime parameter `value` that looks like a DataRobot API key or an authorization header (for example `Bearer <token>`) now gives a plan warning. The check applies to `runtime_parameter_values` on `datarobot_custom_model`, `datarobot_deployment`, `datarobot_custom_job`, `datarobot_custom_metric_job`, `datarobot_application_source` and `datarobot_application_source_from_template`, and to `parameter_overrides` on `datarobot_custom_metric_from_job`. A runtime parameter value is stored in plain text and anyone who can view the object can read it. Store the secret in a `datarobot_api_token_credential` and pass its ID in a runtime parameter of type `credential`. The warning does not block the apply, but DataRobot can be configured to reject such values.
+
 ## [0.14.3] - 2026-11-16
 
 ### Fixed
