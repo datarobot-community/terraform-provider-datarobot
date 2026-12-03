@@ -6,9 +6,62 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
+
+func TestRuntimeParameterSecretValueValidatorNamesParameterKey(t *testing.T) {
+	ctx := context.Background()
+	paramSchema := schema.Schema{
+		Attributes: map[string]schema.Attribute{
+			"runtime_parameter_values": schema.ListNestedAttribute{
+				Optional: true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"key":   schema.StringAttribute{Required: true},
+						"value": schema.StringAttribute{Required: true},
+					},
+				},
+			},
+		},
+	}
+	paramType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{
+		"key":   tftypes.String,
+		"value": tftypes.String,
+	}}
+	secret := "Bearer abcdefghijklmnop1234567890"
+	raw := tftypes.NewValue(
+		tftypes.Object{AttributeTypes: map[string]tftypes.Type{
+			"runtime_parameter_values": tftypes.List{ElementType: paramType},
+		}},
+		map[string]tftypes.Value{
+			"runtime_parameter_values": tftypes.NewValue(tftypes.List{ElementType: paramType}, []tftypes.Value{
+				tftypes.NewValue(paramType, map[string]tftypes.Value{
+					"key":   tftypes.NewValue(tftypes.String, "MCP_HEADERS"),
+					"value": tftypes.NewValue(tftypes.String, secret),
+				}),
+			}),
+		},
+	)
+
+	resp := &validator.StringResponse{}
+	runtimeParameterSecretValueValidator{}.ValidateString(ctx, validator.StringRequest{
+		Path:        path.Root("runtime_parameter_values").AtListIndex(0).AtName("value"),
+		ConfigValue: types.StringValue(secret),
+		Config:      tfsdk.Config{Schema: paramSchema, Raw: raw},
+	}, resp)
+
+	warnings := resp.Diagnostics.Warnings()
+	if len(warnings) != 1 {
+		t.Fatalf("warnings = %d, want 1", len(warnings))
+	}
+	if got, want := warnings[0].Summary(), `Runtime parameter "MCP_HEADERS" looks like a secret`; got != want {
+		t.Errorf("summary = %q, want %q", got, want)
+	}
+}
 
 func fakeDataRobotAPIKey() string {
 	secret := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))

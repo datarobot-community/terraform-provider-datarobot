@@ -3,10 +3,12 @@ package provider
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"regexp"
 	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 const opaqueValuePattern = `[A-Za-z0-9\-._~+/]{16,}=*`
@@ -51,8 +53,21 @@ func (v runtimeParameterSecretValueValidator) MarkdownDescription(ctx context.Co
 	return v.Description(ctx)
 }
 
+func runtimeParameterSecretWarningSummary(ctx context.Context, req validator.StringRequest) string {
+	const genericSummary = "Runtime parameter value looks like a secret"
+	if req.Config.Schema == nil {
+		return genericSummary
+	}
+	var key types.String
+	diags := req.Config.GetAttribute(ctx, req.Path.ParentPath().AtName("key"), &key)
+	if diags.HasError() || key.IsNull() || key.IsUnknown() {
+		return genericSummary
+	}
+	return fmt.Sprintf("Runtime parameter %q looks like a secret", key.ValueString())
+}
+
 func (runtimeParameterSecretValueValidator) ValidateString(
-	_ context.Context,
+	ctx context.Context,
 	req validator.StringRequest,
 	resp *validator.StringResponse,
 ) {
@@ -62,7 +77,7 @@ func (runtimeParameterSecretValueValidator) ValidateString(
 	if runtimeParameterValueContainsSecret(req.ConfigValue.ValueString()) {
 		resp.Diagnostics.AddAttributeWarning(
 			req.Path,
-			"Runtime parameter value looks like a secret",
+			runtimeParameterSecretWarningSummary(ctx, req),
 			"The value is stored in plain text and visible to anyone with access. "+
 				"Use a \"credential\" parameter with a datarobot_api_token_credential instead.",
 		)
