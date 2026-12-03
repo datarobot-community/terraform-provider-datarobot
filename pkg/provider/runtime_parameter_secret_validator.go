@@ -9,13 +9,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
 
-const runtimeParameterTokenValue = `[A-Za-z0-9\-._~+/]{16,}=*`
+const opaqueValuePattern = `[A-Za-z0-9\-._~+/]{16,}=*`
 
 // Keep in sync with contains_secret in the DataRobot API, which can reject these values.
 var (
 	authorizationHeaderPattern = regexp.MustCompile(
-		`(?i)\bbearer\s+` + runtimeParameterTokenValue +
-			`|\bauthorization\s*:\s*(?:[A-Za-z]+\s+)?` + runtimeParameterTokenValue,
+		`(?i)\bbearer\s+` + opaqueValuePattern +
+			`|\bauthorization\s*:\s*(?:[A-Za-z]+\s+)?` + opaqueValuePattern,
 	)
 	base64TokenPattern = regexp.MustCompile(`[A-Za-z0-9+/]{36,}={0,2}`)
 	// DataRobot API keys are base64("<24-hex key ObjectId>:<secret>").
@@ -63,11 +63,8 @@ func (runtimeParameterSecretValueValidator) ValidateString(
 		resp.Diagnostics.AddAttributeWarning(
 			req.Path,
 			"Runtime parameter value looks like a secret",
-			"This value looks like an API key or an authorization header. A runtime parameter value is "+
-				"stored in plain text and is visible to anyone who can view the parameter, including in "+
-				"previous versions. Store the secret in a datarobot_api_token_credential and pass its ID "+
-				"in a runtime parameter of type \"credential\". DataRobot can be configured to reject "+
-				"such values.",
+			"The value is stored in plain text and visible to anyone with access. "+
+				"Use a \"credential\" parameter with a datarobot_api_token_credential instead.",
 		)
 	}
 }
