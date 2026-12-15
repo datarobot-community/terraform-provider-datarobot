@@ -8,6 +8,10 @@
 
 - Built with Go 1.27.5 and `golang.org/x/net` v0.64.0, fixing `govulncheck` advisories in `net/http` and `encoding/json`: GO-2026-7052 (CPU use when a reverse proxy forwards many trailers), GO-2026-7051 (CPU use in IDNA processing), GO-2026-7049 (an HTTP/2 connection through an HTTPS proxy pooled under the target authority) and GO-2026-7038 (memory use from unused JSON decode errors).
 
+### Fixed
+
+- `datarobot_memory_space` create no longer fails on servers that do not serve `/entitlements/evaluate/`, such as the Agent Runtime Grid. The feature flag check is skipped there, and the API enforces the flags.
+
 ## [0.14.3] - 2026-11-16
 
 ### Fixed

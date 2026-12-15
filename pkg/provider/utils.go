@@ -128,10 +128,15 @@ func contains[T any](s []T, value T) bool {
 
 // isAnyFeatureFlagEnabled reports whether at least one of flagNames is enabled. It
 // stops at the first enabled flag, so callers that list the most common flag first
-// pay a single API call.
+// pay a single API call. It reports true when the server does not serve the
+// entitlements API (404), as on the Agent Runtime Grid: the flags can't be checked
+// there, so the API that needs them decides.
 func isAnyFeatureFlagEnabled(ctx context.Context, service client.Service, flagNames []string) (bool, error) {
 	for _, flagName := range flagNames {
 		enabled, err := service.IsFeatureFlagEnabled(ctx, flagName)
+		if errors.Is(err, &client.NotFoundError{}) {
+			return true, nil
+		}
 		if err != nil {
 			return false, err
 		}

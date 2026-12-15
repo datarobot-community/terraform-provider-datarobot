@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -711,6 +712,12 @@ func TestIsAnyFeatureFlagEnabled(t *testing.T) {
 			flagValues:    map[string]bool{"FIRST": false, "SECOND": false},
 			expected:      false,
 			expectedCalls: []string{"FIRST", "SECOND"},
+		},
+		{
+			name:          "missing entitlements API allows",
+			flagErrors:    map[string]error{"FIRST": fmt.Errorf("failed to evaluate: %w", client.NewNotFoundError("/entitlements/evaluate/"))},
+			expected:      true,
+			expectedCalls: []string{"FIRST"},
 		},
 		{
 			name:          "evaluation error stops the walk",
