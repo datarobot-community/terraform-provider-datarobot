@@ -277,11 +277,13 @@ func TestIntegrationAppOAuthScopesRemoval(t *testing.T) {
 			ConfigPlanChecks: expectAppOAuthInPlaceUpdate(),
 			Check:            resource.ComposeAggregateTestCheckFunc(checkAppOAuthNoScopes, api.expectUpdates("scopes=[]")),
 		},
-		// Null to empty and back changes only state.
+		// Null to empty sends a reset, because scopes may have been set outside Terraform.
 		resource.TestStep{
-			Config: appOAuthScopesConfig("a", "[]"),
-			Check:  resource.ComposeAggregateTestCheckFunc(checkAppOAuthScopes(), api.expectUpdates()),
+			PreConfig: func() { api.setServerScopes("y") },
+			Config:    appOAuthScopesConfig("a", "[]"),
+			Check:     resource.ComposeAggregateTestCheckFunc(checkAppOAuthScopes(), api.expectUpdates("scopes=[]")),
 		},
+		// Empty to null changes only state.
 		resource.TestStep{
 			Config: appOAuthScopesConfig("a", ""),
 			Check:  resource.ComposeAggregateTestCheckFunc(checkAppOAuthNoScopes, api.expectUpdates()),
@@ -386,6 +388,25 @@ func TestIntegrationAppOAuthScopesEditingUnsupported(t *testing.T) {
 			)
 		})
 	}
+}
+
+// Adding an empty set to a config without scopes needs an edit too, so it must also fail here.
+func TestIntegrationAppOAuthScopesEmptyEditingUnsupported(t *testing.T) {
+	api := newFakeAppOAuthAPI(t)
+	api.scopeEditing = false
+	runAppOAuthScopesTest(t,
+		resource.TestStep{Config: appOAuthScopesConfig("a", "")},
+		resource.TestStep{
+			PreConfig:   func() { api.setServerScopes("x") },
+			Config:      appOAuthScopesConfig("a", "[]"),
+			ExpectError: regexp.MustCompile(`may\s+not\s+support\s+editing\s+the\s+scopes`),
+		},
+		resource.TestStep{
+			Config:           appOAuthScopesConfig("a", ""),
+			ConfigPlanChecks: expectAppOAuthEmptyPlan(),
+			Check:            checkAppOAuthNoScopes,
+		},
+	)
 }
 
 func TestIntegrationAppOAuthScopesValidation(t *testing.T) {

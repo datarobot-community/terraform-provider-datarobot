@@ -244,9 +244,9 @@ func (r *AppOAuthResource) Update(ctx context.Context, req resource.UpdateReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// Null and empty both mean the default scopes, so switching between them sends nothing.
+	// A null state can hide scopes set outside Terraform, so an explicit empty set is always sent.
 	scopesChanged := !plan.Scopes.Equal(state.Scopes) &&
-		(len(planScopes) > 0 || len(state.Scopes.Elements()) > 0)
+		(!plan.Scopes.IsNull() || len(state.Scopes.Elements()) > 0)
 	if scopesChanged {
 		request.Scopes = &planScopes
 	}
