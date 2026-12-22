@@ -23,13 +23,15 @@ const appOAuthTestResource = "datarobot_app_oauth.test"
 
 // fakeAppOAuthAPI is an in-memory OAuth providers API behind the mock service. Like the real
 // one, it leaves customScopes out when a provider uses the defaults. With scopeEditing off, it
-// ignores scopes in a PATCH, and refuses a PATCH that contains nothing else.
+// ignores scopes in a PATCH, and refuses a PATCH that contains nothing else. With
+// dropCreateScopes on, it ignores scopes at creation, like versions without custom scopes.
 type fakeAppOAuthAPI struct {
-	mu           sync.Mutex
-	scopeEditing bool
-	providers    map[string]*client.AppOAuthProviderResponse
-	creates      []client.CreateAppOAuthProviderRequest
-	updates      []client.UpdateAppOAuthProviderRequest
+	mu               sync.Mutex
+	scopeEditing     bool
+	dropCreateScopes bool
+	providers        map[string]*client.AppOAuthProviderResponse
+	creates          []client.CreateAppOAuthProviderRequest
+	updates          []client.UpdateAppOAuthProviderRequest
 }
 
 func newFakeAppOAuthAPI(t *testing.T) *fakeAppOAuthAPI {
@@ -55,6 +57,9 @@ func (f *fakeAppOAuthAPI) create(_ context.Context, req *client.CreateAppOAuthPr
 	p := &client.AppOAuthProviderResponse{
 		ID: uuid.NewString(), Name: req.Name, Type: req.Type, ClientID: req.ClientID,
 		OrgID: "org", SecureConfigID: "config", Status: "active", CustomScopes: slices.Clone(req.Scopes),
+	}
+	if f.dropCreateScopes {
+		p.CustomScopes = nil
 	}
 	f.providers[p.ID] = p
 	resp := *p
@@ -388,6 +393,24 @@ func TestIntegrationAppOAuthScopesEditingUnsupported(t *testing.T) {
 			)
 		})
 	}
+}
+
+// A version without custom scopes ignores them at creation. The error must say so, and not
+// blame editing an existing provider.
+func TestIntegrationAppOAuthScopesCreateUnsupported(t *testing.T) {
+	api := newFakeAppOAuthAPI(t)
+	api.dropCreateScopes = true
+	runAppOAuthScopesTest(t,
+		resource.TestStep{
+			Config:      appOAuthScopesConfig("a", `["x"]`),
+			ExpectError: regexp.MustCompile(`may\s+not\s+support\s+custom\s+scopes`),
+		},
+		// Following the hint works.
+		resource.TestStep{
+			Config: appOAuthScopesConfig("a", ""),
+			Check:  checkAppOAuthNoScopes,
+		},
+	)
 }
 
 // Adding an empty set to a config without scopes needs an edit too, so it must also fail here.

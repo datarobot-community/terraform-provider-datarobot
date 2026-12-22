@@ -19,7 +19,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-const appOAuthScopesHint = "This DataRobot environment may not support editing the scopes of an existing OAuth provider."
+const (
+	appOAuthCreateScopesHint = "This DataRobot version may not support custom scopes for OAuth providers. If so, remove 'scopes' from the configuration."
+	appOAuthEditScopesHint   = "This DataRobot environment may not support editing the scopes of an existing OAuth provider."
+)
 
 // The API splits scopes on whitespace, so an entry that contains any would never match state.
 var appOAuthScopeRegex = regexp.MustCompile(`^\S+$`)
@@ -88,8 +91,11 @@ func (r *AppOAuthResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				ElementType: types.StringType,
 				Description: "OAuth scopes to request, in any order. They replace the default scopes of the provider type, " +
 					"so include every scope you need, such as 'offline_access' if the type requires it for refresh tokens. " +
-					"If omitted or empty, the defaults are used. Adding a scope requires users to authorize again. " +
-					"Changing the scopes of an existing OAuth provider may not be available in all DataRobot environments.",
+					"Removing this attribute, or setting it to an empty set, resets the provider to the defaults. " +
+					"If it was never set, scopes set outside Terraform are left as they are. " +
+					"After importing a provider with custom scopes, copy them into the configuration to keep them. " +
+					"Adding a scope requires users to authorize again. " +
+					"Setting or changing scopes may not be available in all DataRobot environments.",
 				Validators: []validator.Set{
 					setvalidator.NoNullValues(),
 					setvalidator.ValueStringsAre(
@@ -150,7 +156,7 @@ func (r *AppOAuthResource) Create(ctx context.Context, req resource.CreateReques
 	data.OrgID = types.StringValue(createResp.OrgID)
 	data.Status = types.StringValue(createResp.Status)
 	if len(scopes) > 0 {
-		resp.Diagnostics.Append(applyAppOAuthScopesResponse(ctx, &data, createResp.CustomScopes)...)
+		resp.Diagnostics.Append(applyAppOAuthScopesResponse(ctx, &data, createResp.CustomScopes, appOAuthCreateScopesHint)...)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -268,7 +274,7 @@ func (r *AppOAuthResource) Update(ctx context.Context, req resource.UpdateReques
 	if err != nil {
 		detail := fmt.Sprintf("Could not update OAuth provider with ID %s: %s", state.ID.ValueString(), err)
 		if scopesChanged && client.HTTPStatus(err) == http.StatusUnprocessableEntity {
-			detail += "\n\n" + appOAuthScopesHint
+			detail += "\n\n" + appOAuthEditScopesHint
 		}
 		resp.Diagnostics.AddError("Error updating OAuth provider", detail)
 		return
@@ -281,7 +287,7 @@ func (r *AppOAuthResource) Update(ctx context.Context, req resource.UpdateReques
 	plan.SecureConfigID = types.StringValue(updateResp.SecureConfigID)
 	plan.Status = types.StringValue(updateResp.Status)
 	if scopesChanged {
-		resp.Diagnostics.Append(applyAppOAuthScopesResponse(ctx, &plan, updateResp.CustomScopes)...)
+		resp.Diagnostics.Append(applyAppOAuthScopesResponse(ctx, &plan, updateResp.CustomScopes, appOAuthEditScopesHint)...)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -325,9 +331,10 @@ func appOAuthScopesFromSet(ctx context.Context, set types.Set) ([]string, diag.D
 }
 
 // applyAppOAuthScopesResponse checks that the API applied the scopes in data. An environment
-// that can't edit scopes saves the other fields and ignores the scopes without an error. In
-// that case, data gets the scopes the API reports, so that state holds what was really saved.
-func applyAppOAuthScopesResponse(ctx context.Context, data *AppOAuthResourceModel, customScopes []string) diag.Diagnostics {
+// that can't set or edit scopes saves the other fields and ignores the scopes without an error.
+// In that case, data gets the scopes the API reports, so that state holds what was really saved,
+// and the error ends with hint.
+func applyAppOAuthScopesResponse(ctx context.Context, data *AppOAuthResourceModel, customScopes []string, hint string) diag.Diagnostics {
 	actual, diags := types.SetValueFrom(ctx, types.StringType, customScopes)
 	if diags.HasError() {
 		return diags
@@ -346,7 +353,7 @@ func applyAppOAuthScopesResponse(ctx context.Context, data *AppOAuthResourceMode
 		path.Root("scopes"),
 		"OAuth provider scopes were not applied",
 		fmt.Sprintf("DataRobot saved OAuth provider %s, but its scopes don't match the configuration. Requested: %s. Actual: %s.\n\n%s",
-			data.ID.ValueString(), data.Scopes, actual, appOAuthScopesHint),
+			data.ID.ValueString(), data.Scopes, actual, hint),
 	)
 	data.Scopes = actual
 	return diags

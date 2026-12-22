@@ -36,7 +36,7 @@ resource "datarobot_app_oauth" "example" {
 
 ### Optional
 
-- `scopes` (Set of String) OAuth scopes to request, in any order. They replace the default scopes of the provider type, so include every scope you need, such as 'offline_access' if the type requires it for refresh tokens. If omitted or empty, the defaults are used. Adding a scope requires users to authorize again. Changing the scopes of an existing OAuth provider may not be available in all DataRobot environments.
+- `scopes` (Set of String) OAuth scopes to request, in any order. They replace the default scopes of the provider type, so include every scope you need, such as 'offline_access' if the type requires it for refresh tokens. Removing this attribute, or setting it to an empty set, resets the provider to the defaults. If it was never set, scopes set outside Terraform are left as they are. After importing a provider with custom scopes, copy them into the configuration to keep them. Adding a scope requires users to authorize again. Setting or changing scopes may not be available in all DataRobot environments.
 
 ### Read-Only
 

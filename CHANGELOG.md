@@ -2,7 +2,7 @@
 
 ### Added
 
-- `datarobot_app_oauth` has an optional `scopes` set. It replaces the default OAuth scopes of the provider type, and removing it resets the provider to those defaults. Scopes are updated in place, and adding one requires users to authorize again. Setting scopes at creation works everywhere, but some DataRobot environments don't support editing the scopes of an existing OAuth provider yet; the apply then fails with an error that says so. OAuth providers whose configuration doesn't set `scopes` are unaffected.
+- `datarobot_app_oauth` has an optional `scopes` set. It replaces the default OAuth scopes of the provider type, and removing it resets the provider to those defaults. Scopes are updated in place, and adding one requires users to authorize again. Some DataRobot environments don't support editing the scopes of an existing OAuth provider yet, and older DataRobot versions don't support custom scopes at all; the apply then fails with an error that says so. Existing configurations without `scopes` are unaffected, even if scopes were set outside Terraform. Import does read custom scopes, so copy them into the configuration, or the next apply resets them.
 
 ## [0.14.4] - 2026-12-17
 
