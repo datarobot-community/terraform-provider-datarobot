@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- `datarobot_app_oauth` has an optional `scopes` set. It replaces the default OAuth scopes of the provider type, and removing it resets the provider to those defaults. Scopes are updated in place, and adding one requires users to authorize again. Setting scopes at creation works everywhere, but some DataRobot environments don't support editing the scopes of an existing OAuth provider yet; the apply then fails with an error that says so. OAuth providers whose configuration doesn't set `scopes` are unaffected.
+
 ## [0.14.4] - 2026-12-17
 
 ### Added
