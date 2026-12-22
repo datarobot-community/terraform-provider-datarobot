@@ -46,6 +46,9 @@ func TestAccAppOAuthResource(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "type", authProviderType),
 					resource.TestCheckResourceAttr(resourceName, "client_id", clientID),
 					resource.TestCheckResourceAttr(resourceName, "client_secret", clientSecret),
+					resource.TestCheckResourceAttr(resourceName, "scopes.#", "2"),
+					resource.TestCheckTypeSetElemAttr(resourceName, "scopes.*", "root_readonly"),
+					resource.TestCheckTypeSetElemAttr(resourceName, "scopes.*", "manage_webhook"),
 					resource.TestCheckResourceAttrSet(resourceName, "id"),
 				),
 			},
@@ -89,6 +92,7 @@ resource "datarobot_app_oauth" "test" {
 	type          = "%s"
 	client_id     = "%s"
 	client_secret = "%s"
+	scopes        = ["root_readonly", "manage_webhook"]
 }
 `, name, oauthType, clientID, clientSecret)
 }

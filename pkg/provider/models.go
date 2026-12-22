@@ -1027,6 +1027,7 @@ type AppOAuthResourceModel struct {
 	ClientSecret   types.String `tfsdk:"client_secret"`
 	SecureConfigID types.String `tfsdk:"secure_config_id"`
 	Status         types.String `tfsdk:"status"`
+	Scopes         types.Set    `tfsdk:"scopes"`
 }
 
 // UserMCPToolMetadataResourceModel describes the user MCP tool metadata resource.
